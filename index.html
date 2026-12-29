@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="ar">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>معاد الدوا</title>
+<meta name="claude:search" content="صفحة عربي لتذكير الأدوية. تكتب اسم الدوا ومواعيده وتضيف كل معاد تذكير يومي في تقويم جوجل. Medication reminder, pill reminder.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;800&display=swap">
+<style>
+/* عمود واحد: الفورم وبعده كروت الأدوية */
+:root{--bg:#eef5f4;--card:#fff;--fg:#10302e;--muted:#56716e;--line:#cfe0de;--accent:#0f766e;--on:#fff}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0d1c1b;--card:#152927;--fg:#e4f2f0;--muted:#98b5b1;--line:#29433f;--accent:#4fd1c0;--on:#07201d;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0d1c1b;--card:#152927;--fg:#e4f2f0;--muted:#98b5b1;--line:#29433f;--accent:#4fd1c0;--on:#07201d;color-scheme:dark}
+body{background:var(--bg);color:var(--fg);font-family:Cairo,system-ui,sans-serif;font-size:16px;line-height:1.6}
+main{direction:rtl;max-width:480px;margin:auto;padding-block:24px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:16px}
+h1{margin:0;font-size:30px;font-weight:800}h2{margin:0;font-size:18px}p{margin:0;color:var(--muted)}
+form,article{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:12px}
+label{display:flex;flex-direction:column;gap:4px;font-weight:600;min-width:0}
+input{font:inherit;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--fg);min-width:0}
+button,.btn{font:inherit;font-weight:600;border-radius:8px;border:1px solid var(--accent);padding:8px 12px;background:transparent;color:var(--accent);cursor:pointer;text-decoration:none}
+.main{background:var(--accent);color:var(--on)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between}
+#times{display:flex;gap:8px;flex-wrap:wrap}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+</style>
+<style>body{margin:0}</style>
+</head>
+<body>
+<main>
+<header><h1>💊 معاد الدوا</h1><p>اكتب الدوا ومواعيده، وبعدين ضيف كل معاد للتقويم عشان الموبايل يفكرك.</p></header>
+<form id="f">
+<label>اسم الدوا<input id="name" required></label>
+<label>ملاحظة (اختياري)<input id="note" placeholder="مثلاً: بعد الأكل"></label>
+<label>المواعيد<div id="times"><input type="time" id="t0" required></div></label>
+<button type="button" id="more">+ معاد تاني</button>
+<label>لمدة كام يوم؟ (سيبها فاضية لو على طول)<input id="days" type="number" min="1" inputmode="numeric"></label>
+<button class="main">حفظ الدوا</button>
+</form>
+<div id="list" style="display:contents"></div>
+<p>اتأكد من الجرعة والمواعيد من الروشتة أو الصيدلي. بعد الإضافة للتقويم، تأكد إن الإشعارات شغالة. مسح الدوا من هنا مش بيمسحه من التقويم.</p>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+let meds=[];try{meds=JSON.parse(localStorage.getItem('meds'))||[]}catch(e){}
+const save=()=>{try{localStorage.setItem('meds',JSON.stringify(meds))}catch(e){}};
+const pad=n=>String(n).padStart(2,'0');
+const stamp=d=>d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate())+'T'+pad(d.getHours())+pad(d.getMinutes())+'00';
+function link(m,t){
+  const s=new Date(),[h,mi]=t.split(':').map(Number);s.setHours(h,mi,0,0);
+  if(s<new Date())s.setDate(s.getDate()+1);
+  const q=new URLSearchParams({action:'TEMPLATE',text:'💊 '+m.name,details:m.note,dates:stamp(s)+'/'+stamp(new Date(+s+9e5)),ctz:Intl.DateTimeFormat().resolvedOptions().timeZone,recur:'RRULE:FREQ=DAILY'+(m.days?';COUNT='+m.days:'')});
+  return 'https://calendar.google.com/calendar/render?'+q;
+}
+function el(tag,text,cls){const e=document.createElement(tag);if(text)e.textContent=text;if(cls)e.className=cls;return e}
+function draw(){
+  $('list').replaceChildren();
+  if(!meds.length){$('list').append(el('p','لسه مفيش أدوية. أول ما تحفظ دوا هيظهر هنا.'));return}
+  meds.forEach((m,i)=>{
+    const a=el('article');a.append(el('h2',m.name));
+    if(m.note)a.append(el('p',m.note));
+    a.append(el('p',m.days?'لمدة '+m.days+' يوم':'كل يوم'));
+    m.times.forEach(t=>{const r=el('div','','row'),l=el('a','ضيف للتقويم 🔔','btn');l.href=link(m,t);l.target='_blank';l.rel='noopener';l.onclick=()=>l.href=link(m,t);r.append(el('strong',new Date('2000-01-01T'+t).toLocaleTimeString('ar-EG',{hour:'numeric',minute:'2-digit'})),l);a.append(r)});
+    const d=el('button','مسح الدوا');d.type='button';let sure=false;
+    d.onclick=()=>{if(!sure){sure=true;d.textContent='دوس تاني للتأكيد';return}meds.splice(i,1);save();draw()};
+    a.append(d);$('list').append(a);
+  });
+}
+let n=1;
+$('more').onclick=()=>{const x=el('input');x.type='time';x.id='t'+n++;$('times').append(x)};
+$('f').onsubmit=e=>{e.preventDefault();
+  const times=[...new Set([...$('times').children].map(x=>x.value).filter(Boolean))].sort();
+  meds.push({name:$('name').value.trim(),note:$('note').value.trim(),days:parseInt($('days').value)||0,times});
+  save();$('f').reset();$('times').replaceChildren($('times').firstElementChild);draw();
+};
+draw();
+</script>
+</body>
+</html>
